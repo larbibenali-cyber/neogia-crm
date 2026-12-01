@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
-  ArrowLeft, Pencil, Archive, Mail, Phone, MapPin, UploadCloud, FileText, Download,
+  ArrowLeft, Pencil, Archive, Mail, Phone, MapPin, UploadCloud, FileText, Download, Eye,
   Trash2, Sparkles, Briefcase, Target, Plus, CalendarClock,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -156,6 +156,32 @@ export default function CandidatDetail() {
     }
   };
 
+  // Ouvre le CV dans un nouvel onglet pour consultation (le serveur renvoie déjà
+  // Content-Disposition: inline) sans déclencher de téléchargement automatique
+  // comme downloadCv le fait via l'attribut a.download.
+  const openCv = async (cv) => {
+    const win = window.open('', '_blank');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      const res = await fetch(`/api/candidats/${id}/cv/${cv.id}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error("Impossible d'ouvrir le CV.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      if (win) {
+        win.location.href = url;
+      } else {
+        toast('Autorisez les popups pour prévisualiser le CV, ou téléchargez-le.', 'error');
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      if (win) win.close();
+      toast(err.message, 'error');
+    }
+  };
+
   return (
     <div className="space-y-5">
       <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-sm text-slate2-500 hover:text-brand">
@@ -246,8 +272,9 @@ export default function CandidatDetail() {
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <button className="btn btn-ghost !px-2 !py-1" onClick={() => downloadCv(cv)}><Download size={14} /></button>
-                      <button className="btn btn-ghost !px-2 !py-1 text-red-500" onClick={() => deleteCv(cv.id)}><Trash2 size={14} /></button>
+                      <button className="btn btn-ghost !px-2 !py-1" title="Voir le CV" onClick={() => openCv(cv)}><Eye size={14} /></button>
+                      <button className="btn btn-ghost !px-2 !py-1" title="Télécharger le CV" onClick={() => downloadCv(cv)}><Download size={14} /></button>
+                      <button className="btn btn-ghost !px-2 !py-1 text-red-500" title="Supprimer le CV" onClick={() => deleteCv(cv.id)}><Trash2 size={14} /></button>
                     </div>
                   </div>
                 ))}
