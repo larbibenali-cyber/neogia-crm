@@ -42,6 +42,25 @@ export default {
       borderRadius: {
         xl2: '1rem',
       },
+      // Animation de célébration (passage d'un besoin en statut "Gagné") —
+      // voir components/CelebrationContext.jsx.
+      keyframes: {
+        'confetti-fall': {
+          '0%': { transform: 'translateY(-10vh) rotate(0deg)', opacity: '1' },
+          '85%': { opacity: '1' },
+          '100%': { transform: 'translateY(105vh) rotate(600deg)', opacity: '0' },
+        },
+        'celebration-pop': {
+          '0%': { transform: 'scale(0.4) translateY(10px)', opacity: '0' },
+          '55%': { transform: 'scale(1.08)', opacity: '1' },
+          '70%': { transform: 'scale(1)', opacity: '1' },
+          '100%': { transform: 'scale(1)', opacity: '0' },
+        },
+      },
+      animation: {
+        'confetti-fall': 'confetti-fall 2.6s ease-in forwards',
+        'celebration-pop': 'celebration-pop 2.4s ease-out forwards',
+      },
     },
   },
   plugins: [],
