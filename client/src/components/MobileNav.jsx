@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar } from 'lucide-react';
+import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar, ListChecks } from 'lucide-react';
 
 // Navigation mobile (bas d'écran), affichée uniquement en dessous du
 // breakpoint `md`. Remplace le menu latéral desktop pour une ergonomie au
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/candidats', label: 'Candidats', icon: UserSquare2 },
   { to: '/besoins', label: 'Besoins', icon: Briefcase },
   { to: '/echanges', label: 'Échanges', icon: History },
+  { to: '/priorisation', label: 'Priorité', icon: ListChecks },
   // Une seule entrée pour les trois pages d'agents (sélecteur en haut de chaque page).
   { to: '/besoins-scrappes', label: 'Agents', icon: Radar, match: ['/besoins-scrappes', '/leads', '/briefs'] },
   { to: '/parametres', label: 'Réglages', icon: Settings },
