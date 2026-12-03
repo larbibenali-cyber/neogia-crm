@@ -5,6 +5,7 @@ import App from './App';
 import { ToastProvider } from './lib/ToastContext';
 import { ConfirmProvider } from './lib/ConfirmContext';
 import { PickListsProvider } from './lib/PickListsContext';
+import { CelebrationProvider } from './lib/CelebrationContext';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -13,7 +14,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <ToastProvider>
         <ConfirmProvider>
           <PickListsProvider>
-            <App />
+            <CelebrationProvider>
+              <App />
+            </CelebrationProvider>
           </PickListsProvider>
         </ConfirmProvider>
       </ToastProvider>
