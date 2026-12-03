@@ -5,6 +5,7 @@ import TagsInput from './TagsInput';
 import VoiceDictationButton from './VoiceDictationButton';
 import { usePickLists } from '../lib/PickListsContext';
 import { useToast } from '../lib/ToastContext';
+import { useCelebration } from '../lib/CelebrationContext';
 import { api } from '../lib/api';
 
 const EMPTY = {
@@ -20,6 +21,7 @@ export default function BesoinFormModal({ open, onClose, onSaved, besoin, defaul
   const [saving, setSaving] = useState(false);
   const { getOptions } = usePickLists();
   const toast = useToast();
+  const celebrate = useCelebration();
 
   useEffect(() => {
     if (open) {
@@ -43,6 +45,9 @@ export default function BesoinFormModal({ open, onClose, onSaved, besoin, defaul
     try {
       const saved = besoin ? await api.put(`/besoins/${besoin.id}`, form) : await api.post('/besoins', form);
       toast(besoin ? 'Besoin mis à jour.' : `Besoin créé (${saved.reference}).`, 'success');
+      // Petite animation de célébration quand le besoin passe (ou est créé
+      // directement) au statut "Gagné" — pas de répétition si le besoin était déjà gagné.
+      if (form.statut === 'gagne' && besoin?.statut !== 'gagne') celebrate();
       onSaved(saved);
       onClose();
     } catch (err) {
