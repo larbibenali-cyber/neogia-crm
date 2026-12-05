@@ -10,6 +10,7 @@ const multer = require('multer');
 const { dbGet, dbAll, dbRun } = require('../../db/pg');
 const { uploadCraFile, downloadCraFile } = require('../storage');
 const { buildCraWorkbook } = require('../craTemplate');
+const gmailService = require('../services/gmail');
 
 const router = express.Router();
 
@@ -17,6 +18,8 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
 });
+
+const APP_URL = process.env.APP_PUBLIC_URL || 'https://neogia-crm-app-production.up.railway.app';
 
 // Résout le consultant propriétaire de la session en cours. Le consultant_id
 // présent dans le jeton (app_metadata, défini par l'admin à la création,
@@ -39,10 +42,53 @@ function normalizeMois(input) {
   return `${m[1]}-${m[2]}-01`;
 }
 
+// Prévient l'adresse Neogia connectée (compte Gmail admin) d'un événement du
+// portail consultant. Best effort : une notification qui échoue (Gmail non
+// connecté, token expiré...) ne doit JAMAIS faire échouer le dépôt ou la
+// connexion du consultant — l'erreur est seulement journalisée.
+async function notifyAdmin(subject, lines) {
+  try {
+    const connection = await gmailService.getConnection();
+    if (!connection) return;
+    await gmailService.sendMessage({
+      to: connection.email,
+      subject,
+      body: lines.filter(Boolean).join('\n'),
+    });
+  } catch (err) {
+    console.error('Notification e-mail (portail consultant) non envoyée :', err.message);
+  }
+}
+
 router.get('/profil', async (req, res, next) => {
   try {
     const consultant = await currentConsultant(req);
     if (!consultant) return res.status(404).json({ error: 'Profil consultant introuvable.' });
+
+    // Première connexion détectée au premier chargement du profil après
+    // activation du compte (définition du mot de passe via le lien
+    // d'invitation) : on le marque une seule fois (clause WHERE atomique,
+    // sûre même en cas de double appel concurrent) et on notifie Neogia.
+    if (!consultant.activated_at) {
+      const result = await dbRun(
+        'UPDATE consultants SET activated_at = now(), updated_at = now() WHERE id = ? AND activated_at IS NULL',
+        [consultant.id],
+      );
+      if (result.rowCount > 0) {
+        consultant.activated_at = new Date().toISOString();
+        notifyAdmin(
+          `[Neogia CRM] ${consultant.prenom} ${consultant.nom} a activé son accès consultant`,
+          [
+            `${consultant.prenom} ${consultant.nom} (${consultant.email}) vient d'activer son accès et de se connecter pour la première fois à son espace consultant.`,
+            consultant.mission ? `Mission : ${consultant.mission}` : null,
+            consultant.entreprise_nom ? `Client : ${consultant.entreprise_nom}` : null,
+            '',
+            `Voir sa fiche : ${APP_URL}/consultants`,
+          ],
+        );
+      }
+    }
+
     res.json(consultant);
   } catch (err) { next(err); }
 });
@@ -98,6 +144,16 @@ router.post('/cra/:mois/cra-signe', upload.single('fichier'), async (req, res, n
       UPDATE cra_mensuels SET fichier_cra_signe_path = ?, fichier_cra_signe_nom = ?, date_depot_cra = now(), statut = ?, updated_at = now()
       WHERE id = ?
     `, [objectPath, req.file.originalname, newStatut, cra.id]);
+    notifyAdmin(
+      `[Neogia CRM] CRA signé déposé — ${consultant.prenom} ${consultant.nom} (${mois.slice(0, 7)})`,
+      [
+        `${consultant.prenom} ${consultant.nom} vient de déposer son CRA signé pour ${mois.slice(0, 7)}.`,
+        consultant.entreprise_nom ? `Client : ${consultant.entreprise_nom}` : null,
+        `Fichier : ${req.file.originalname}`,
+        '',
+        `Voir et télécharger : ${APP_URL}/consultants`,
+      ],
+    );
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -116,6 +172,16 @@ router.post('/cra/:mois/facture', upload.single('fichier'), async (req, res, nex
       UPDATE cra_mensuels SET fichier_facture_path = ?, fichier_facture_nom = ?, date_depot_facture = now(), statut = ?, updated_at = now()
       WHERE id = ?
     `, [objectPath, req.file.originalname, newStatut, cra.id]);
+    notifyAdmin(
+      `[Neogia CRM] Facture déposée — ${consultant.prenom} ${consultant.nom} (${mois.slice(0, 7)})`,
+      [
+        `${consultant.prenom} ${consultant.nom} vient de déposer sa facture pour ${mois.slice(0, 7)}.`,
+        consultant.entreprise_nom ? `Client : ${consultant.entreprise_nom}` : null,
+        `Fichier : ${req.file.originalname}`,
+        '',
+        `Voir et télécharger : ${APP_URL}/consultants`,
+      ],
+    );
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
