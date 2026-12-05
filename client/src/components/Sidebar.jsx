@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar, ScanSearch, FileText, ListChecks } from 'lucide-react';
+import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar, ScanSearch, FileText, ListChecks, Users } from 'lucide-react';
 import logo from '../assets/neogia-logo.png';
 
 const NAV = [
@@ -10,6 +10,7 @@ const NAV = [
   { to: '/besoins', label: 'Besoins', icon: Briefcase },
   { to: '/echanges', label: 'Échanges', icon: History },
   { to: '/priorisation', label: 'Priorisation activité', icon: ListChecks },
+  { to: '/consultants', label: 'Consultants', icon: Users },
 ];
 
 // Pages alimentées par les agents Claude, regroupées sous « Échanges ».
@@ -54,7 +55,6 @@ export default function Sidebar() {
           className={({ isActive }) =>
             `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
               isActive ? 'bg-brand-50 text-brand-700' : 'text-slate2-500 hover:bg-slate2-50'
-            }`
           }
         >
           <Settings size={18} />
