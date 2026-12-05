@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
-const { requireAuth } = require('./server/middleware/auth');
+const { requireAuth, requireAdmin } = require('./server/middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -41,6 +41,20 @@ app.use('/api/extension', require('./server/routes/extension'));
 // ---- Toutes les routes API suivantes exigent une session Supabase Auth valide ----
 app.use('/api', requireAuth);
 
+// ---- Portail consultant (accès restreint) ----
+// Monté AVANT requireAdmin : un compte consultant (role='consultant' dans
+// app_metadata) n'a accès qu'à ces routes — son propre profil, le modèle de
+// CRA et le dépôt de son CRA signé / sa facture — jamais au reste du CRM.
+// La route elle-même est protégée par requireConsultant (voir le fichier).
+app.use('/api/mon-espace', require('./server/routes/consultantPortal'));
+
+// ---- Tout ce qui suit est réservé aux comptes admin (staff Neogia) ----
+// Un compte consultant reçoit 403 sur chacune de ces routes, quelle que soit
+// l'URL appelée depuis le navigateur : le contrôle est fait ici, côté
+// serveur, pas seulement masqué dans l'interface.
+app.use('/api', requireAdmin);
+
+app.use('/api/consultants', require('./server/routes/consultantsAdmin'));
 app.use('/api/entreprises', require('./server/routes/entreprises'));
 app.use('/api/contacts', require('./server/routes/contacts'));
 app.use('/api', require('./server/routes/echanges')); // /api/contacts/:id/echanges, /api/echanges/:id
