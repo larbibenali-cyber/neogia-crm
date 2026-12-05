@@ -86,4 +86,38 @@ function AppShell() {
 
 // Aiguillage par rôle : un compte consultant (role='consultant' dans
 // app_metadata — infalsifiable côté client, défini uniquement par le serveur
-// à la cr\:�F���GR6��FR��vff�6�R���2�6�FV&"�v��&�6V&6�搢��V7V�R&�WFRF֖��6WV�6���'F��&W7G&V��BW7B���L:��VV��RVR6��@����uU$�f�<:�R�6R�vW7BRwV�6��f�'BBv��FW&f6R(	B�g&�R&�FV7F���W7@���<;GL:�6W'fWW"�&WV�&TF֖��&WV�&T6��7V�F�B�f��"6W'fW"�2��gV�7F���&��U&�WFW"����6��7B�6W76�����W6TWF�����6��7B&��R�6W76�����W6W#����WFFF��&��S���b�&��R���v6��7V�F�Br���&WGW&����&�WFW3��&�WFRF��"�"V�V�V�C׳�6��7V�F�E�'F��������&�WFW3����Т&WGW&��6�V���㰧Р�W��'BFVfV�BgV�7F�������&WGW&����WF�&�f�FW#��&�WFW3��&�WFRF��"���v��"V�V�V�C׳���v��������&�WFRF��"�&W6WB�77v�&B"V�V�V�C׳�&WV�&TWF���&W6WE77v�&B����&WV�&TWF������&�WFP�F��"� �V�V�V�Cװ��&WV�&TWF���&��U&�WFW"����&WV�&TWF��Т����&�WFW3���WF�&�f�FW#�����
+// à la création du compte) n'affiche jamais la Sidebar, GlobalSearch ni
+// aucune route admin : seul son portail restreint est monté, quelle que soit
+// l'URL visée. Ce n'est qu'un confort d'interface — la vraie protection est
+// côté serveur (requireAdmin / requireConsultant, voir server.js).
+function RoleRouter() {
+  const { session } = useAuth();
+  const role = session?.user?.app_metadata?.role;
+  if (role === 'consultant') {
+    return (
+      <Routes>
+        <Route path="*" element={<ConsultantPortal />} />
+      </Routes>
+    );
+  }
+  return <AppShell />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<RequireAuth><ResetPassword /></RequireAuth>} />
+        <Route
+          path="/*"
+          element={
+            <RequireAuth>
+              <RoleRouter />
+            </RequireAuth>
+          }
+        />
+      </Routes>
+    </AuthProvider>
+  );
+}
