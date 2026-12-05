@@ -32,4 +32,26 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth, supabaseAdmin };
+// Rôle porté par le compte authentifié. Stocké côté serveur uniquement dans
+// `app_metadata` (jamais `user_metadata`, modifiable par l'utilisateur
+// lui-même) : il est donc infalsifiable par le client. Les comptes créés
+// avant l'introduction de ce champ n'ont pas de rôle défini — on les traite
+// comme des comptes admin (comportement historique inchangé) ; seul un rôle
+// explicitement égal à 'consultant' restreint l'accès.
+function requireAdmin(req, res, next) {
+  const role = req.user && req.user.app_metadata && req.user.app_metadata.role;
+  if (role === 'consultant') {
+    return res.status(403).json({ error: "Accès refusé : ce compte ne permet pas d'accéder à cette fonctionnalité." });
+  }
+  next();
+}
+
+function requireConsultant(req, res, next) {
+  const role = req.user && req.user.app_metadata && req.user.app_metadata.role;
+  if (role !== 'consultant') {
+    return res.status(403).json({ error: 'Accès réservé aux comptes consultants.' });
+  }
+  next();
+}
+
+module.exports = { requireAuth, requireAdmin, requireConsultant, supabaseAdmin };
