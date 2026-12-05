@@ -51,4 +51,38 @@ async function deleteLogo(objectPath) {
   if (error) throw new Error(`Échec de la suppression du logo : ${error.message}`);
 }
 
-module.exports = { uploadCv, downloadCv, deleteCv, uploadLogo, deleteLogo };
+// CRA signés et factures des consultants — Supabase Storage, bucket privé
+// "cra". Jamais rendu public : accessible uniquement via la clé service_role
+// côté serveur, elle-même gardée par requireAuth + requireAdmin/requireConsultant
+// (chaque consultant ne peut lire/écrire que ses propres fichiers, filtrés par
+// consultant_id dans les routes, jamais par le chemin de stockage seul).
+const CRA_BUCKET = 'cra';
+
+async function uploadCraFile(consultantId, kind, buffer, mime, originalName) {
+  const ext = (originalName && originalName.includes('.')) ? originalName.split('.').pop() : 'bin';
+  const objectPath = `${consultantId}/${kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabaseAdmin.storage.from(CRA_BUCKET).upload(objectPath, buffer, {
+    contentType: mime || 'application/octet-stream',
+    upsert: false,
+  });
+  if (error) throw new Error(`Échec de l'envoi du fichier vers le stockage : ${error.message}`);
+  return objectPath;
+}
+
+async function downloadCraFile(objectPath) {
+  const { data, error } = await supabaseAdmin.storage.from(CRA_BUCKET).download(objectPath);
+  if (error) throw new Error(`Échec de la lecture du fichier : ${error.message}`);
+  const arrayBuffer = await data.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+async function deleteCraFile(objectPath) {
+  if (!objectPath) return;
+  const { error } = await supabaseAdmin.storage.from(CRA_BUCKET).remove([objectPath]);
+  if (error) throw new Error(`Échec de la suppression du fichier : ${error.message}`);
+}
+
+module.exports = {
+  uploadCv, downloadCv, deleteCv, uploadLogo, deleteLogo,
+  uploadCraFile, downloadCraFile, deleteCraFile,
+};
