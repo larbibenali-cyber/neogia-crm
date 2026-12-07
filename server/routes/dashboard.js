@@ -185,7 +185,8 @@ router.get('/', async (req, res, next) => {
       ORDER BY p.date_entretien ASC, p.heure_entretien ASC NULLS LAST
     `, { monthStart, monthEnd });
 
-    // RDV pris (échanges de type « rendez_vous ») CE MOIS-CI, sur la base de
+    // RDV pris (échanges de type « rendez_vous » ou « déjeuner » — un déjeuner
+    // client est compté comme un RDV) CE MOIS-CI, sur la base de
     // date_rdv — la date du RDV lui-même, saisie dans la fenêtre dédiée qui
     // s'ouvre au choix du type « Rendez-vous » — et NON date_echange, qui reste
     // la date à laquelle CET échange (l'appel, l'e-mail annonçant le RDV) a
@@ -199,7 +200,7 @@ router.get('/', async (req, res, next) => {
       FROM echanges ech
       JOIN contacts c ON c.id = ech.contact_id
       JOIN entreprises e ON e.id = ech.entreprise_id
-      WHERE ech.type = 'rendez_vous' AND ech.date_rdv IS NOT NULL
+      WHERE ech.type IN ('rendez_vous', 'dejeuner') AND ech.date_rdv IS NOT NULL
         AND ech.date_rdv >= @monthStart AND ech.date_rdv < @monthEnd
       ORDER BY ech.date_rdv ASC, ech.heure_rdv ASC NULLS LAST
     `, { monthStart, monthEnd });
@@ -210,7 +211,7 @@ router.get('/', async (req, res, next) => {
     // le détail par semaine (rdvParSemaine, plus bas) reste lui limité aux 8
     // dernières semaines pour la comparaison hebdomadaire.
     const rdvPrisTotalRow = await dbGet(`
-      SELECT COUNT(*) c FROM echanges WHERE type = 'rendez_vous' AND date_rdv IS NOT NULL
+      SELECT COUNT(*) c FROM echanges WHERE type IN ('rendez_vous', 'dejeuner') AND date_rdv IS NOT NULL
     `);
 
     // RDV « réalisés » — sous-ensemble des RDV pris du mois dont le statut a été
@@ -247,7 +248,7 @@ router.get('/', async (req, res, next) => {
 
     const rdvPourSemainesRows = await dbAll(`
       SELECT date_rdv, statut_rdv FROM echanges
-      WHERE type = 'rendez_vous' AND date_rdv IS NOT NULL AND date_rdv >= @rangeStart
+      WHERE type IN ('rendez_vous', 'dejeuner') AND date_rdv IS NOT NULL AND date_rdv >= @rangeStart
     `, { rangeStart });
 
     const rdvParSemaine = weekStarts.map((ws) => {
