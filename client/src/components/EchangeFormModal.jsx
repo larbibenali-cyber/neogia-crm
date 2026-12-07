@@ -56,20 +56,22 @@ export default function EchangeFormModal({ open, onClose, onSaved, contactId, ec
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  // Choisir "Rendez-vous" ouvre aussitôt la fenêtre dédiée à la date du RDV —
-  // sur le même principe que la fenêtre "Entretien planifié" côté candidats —
-  // plutôt que de réutiliser la date de l'échange lui-même.
+  // Choisir "Rendez-vous" (ou "Déjeuner", compté comme un RDV au même titre)
+  // ouvre aussitôt la fenêtre dédiée à la date du RDV — sur le même principe
+  // que la fenêtre "Entretien planifié" côté candidats — plutôt que de
+  // réutiliser la date de l'échange lui-même.
+  const isRdvType = (t) => t === 'rendez_vous' || t === 'dejeuner';
   const setType = (e) => {
     const value = e.target.value;
     setForm((f) => ({ ...f, type: value }));
-    if (value === 'rendez_vous') setRdvModalOpen(true);
+    if (isRdvType(value)) setRdvModalOpen(true);
   };
 
   const saveRdvDate = (date_rdv, heure_rdv) => setForm((f) => ({ ...f, date_rdv, heure_rdv }));
 
   const submit = async () => {
     if (!form.compte_rendu) return toast('Merci de renseigner un compte-rendu.', 'error');
-    if (form.type === 'rendez_vous' && !form.date_rdv) {
+    if (isRdvType(form.type) && !form.date_rdv) {
       setRdvModalOpen(true);
       return toast('Merci d’indiquer la date du RDV.', 'error');
     }
@@ -98,7 +100,7 @@ export default function EchangeFormModal({ open, onClose, onSaved, contactId, ec
           </Select>
         </Field>
       </div>
-      {form.type === 'rendez_vous' && (
+      {isRdvType(form.type) && (
         <p className="text-xs text-slate2-500 -mt-3 mb-4">
           {form.date_rdv ? (
             <>RDV prévu le {formatDate(form.date_rdv)}{form.heure_rdv ? ` à ${form.heure_rdv}` : ''} — </>
