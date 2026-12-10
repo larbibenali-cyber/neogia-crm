@@ -92,6 +92,7 @@ export default function ContactDetail() {
           </div>
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <StatusBadge category="contact_status" value={contact.statut} />
+            <button className="btn btn-primary" onClick={() => setEchangeModal({ open: true, echange: null })}><Plus size={14} /> Ajouter un échange</button>
             <button
               className="btn btn-secondary"
               disabled={!contact.email || !EMAIL_RE.test(contact.email) || contact.email_opt_out}
@@ -158,9 +159,6 @@ export default function ContactDetail() {
 
         {tab === 'historique' && (
           <div className="p-6">
-            <div className="flex justify-end mb-4">
-              <button className="btn btn-primary" onClick={() => setEchangeModal({ open: true, echange: null })}><Plus size={14} /> Ajouter un échange</button>
-            </div>
             {contact.echanges.length === 0 ? (
               <EmptyState title="Aucun échange enregistré" description="Ajoutez le premier échange avec ce contact." />
             ) : (
@@ -189,13 +187,13 @@ export default function ContactDetail() {
                           <button className="btn btn-ghost !px-2 !py-1" onClick={(ev) => { ev.stopPropagation(); setEchangeModal({ open: true, echange: e }); }}><Pencil size={13} /></button>
                           <button className="btn btn-ghost !px-2 !py-1 text-red-500" onClick={(ev) => { ev.stopPropagation(); deleteEchange(e.id); }}><Trash2 size={13} /></button>
                           <button className="btn btn-secondary !px-2 !py-1" onClick={(ev) => { ev.stopPropagation(); createBesoinFromEchange(e); }}><Briefcase size={13} /> Créer un besoin</button>
-                        </div>
                       </div>
-                      {e.objet && <p className="text-sm font-medium text-slate2-700 mt-1">{e.objet}</p>}
-                      <p className="text-sm text-slate2-600 mt-1 whitespace-pre-wrap">{e.compte_rendu}</p>
-                      {e.prochaine_action && <p className="text-xs text-brand-700 mt-1">Prochaine action : {e.prochaine_action}</p>}
-                      {e.date_relance && <p className="text-xs text-amber-600 mt-0.5">Relance prévue le {formatDate(e.date_relance)}</p>}
-                      <p className="text-[11px] text-slate2-400 mt-1">Ajouté par {e.auteur} — {timeAgo(e.created_at)}</p>
+                    </div>
+                    {e.objet && <p className="text-sm font-medium text-slate2-700 mt-1">{e.objet}</p>}
+                    <p className="text-sm text-slate2-600 mt-1 whitespace-pre-wrap">{e.compte_rendu}</p>
+                    {e.prochaine_action && <p className="text-xs text-brand-700 mt-1">Prochaine action : {e.prochaine_action}</p>}
+                    {e.date_relance && <p className="text-xs text-amber-600 mt-0.5">Relance prévue le {formatDate(e.date_relance)}</p>}
+                    <p className="text-[11px] text-slate2-400 mt-1">Ajouté par {e.auteur} — {timeAgo(e.created_at)}</p>
                     </li>
                   );
                 })}
