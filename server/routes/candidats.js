@@ -351,4 +351,81 @@ router.post('/:id/cv/:cvId/extract', async (req, res) => {
   }
 });
 
+// ---- Import en masse de CV (outil ponctuel, admin uniquement) ----
+// Reçoit plusieurs PDF en une seule requête (champ "files"), crée une fiche
+// candidat par CV à partir de l'extraction automatique, et évite les doublons
+// en sautant tout CV dont l'e-mail détecté correspond déjà à une fiche
+// candidat existante ou à un compte consultant existant. Conçu pour être
+// appelé depuis un script d'import (pas depuis l'interface), par lots, afin
+// de digérer un gros dossier de CV téléchargés sans créer de doublons.
+router.post('/bulk-import-cv', upload.array('files', 30), async (req, res, next) => {
+  try {
+    const files = req.files || [];
+    if (files.length === 0) return res.status(400).json({ error: 'Aucun fichier reçu (champ "files" attendu, PDF uniquement)' });
+
+    const existingCandidats = new Set(
+      (await dbAll(`SELECT email_normalise FROM candidats WHERE email_normalise IS NOT NULL AND email_normalise <> ''`, []))
+        .map((r) => r.email_normalise.toLowerCase())
+    );
+    const existingConsultants = new Set(
+      (await dbAll(`SELECT email FROM consultants WHERE email IS NOT NULL AND email <> ''`, []))
+        .map((r) => r.email.toLowerCase())
+    );
+
+    const created = [];
+    const skipped = [];
+    const failed = [];
+
+    for (const file of files) {
+      try {
+        const suggestion = await extractCvFields(file.buffer);
+        const email = (suggestion.email || '').trim().toLowerCase();
+
+        if (email && existingCandidats.has(email)) {
+          skipped.push({ file: file.originalname, reason: 'doublon_candidat_existant', email });
+          continue;
+        }
+        if (email && existingConsultants.has(email)) {
+          skipped.push({ file: file.originalname, reason: 'doublon_consultant_existant', email });
+          continue;
+        }
+
+        const incomplete = (!suggestion.prenom || !suggestion.nom || !email);
+        const row = await dbGet(`
+          INSERT INTO candidats (
+            prenom, nom, email, email_normalise, telephone, intitule_profil, metier, annees_experience,
+            competences_principales, secteurs, localisation, mobilite, disponibilite, disponibilite_date,
+            tjm, niveau_anglais, statut, source, notes, incomplete, created_at, updated_at
+          ) VALUES (
+            @prenom, @nom, @email, @email_normalise, @telephone, @intitule_profil, @metier, @annees_experience,
+            @competences_principales, @secteurs, @localisation, @mobilite, @disponibilite, @disponibilite_date,
+            @tjm, @niveau_anglais, @statut, @source, @notes, @incomplete, now(), now()
+          ) RETURNING id
+        `, {
+          prenom: suggestion.prenom || '', nom: suggestion.nom || '', email: suggestion.email || '', email_normalise: email,
+          telephone: suggestion.telephone || '', intitule_profil: suggestion.intitule_profil || '', metier: '',
+          annees_experience: suggestion.annees_experience ?? null, competences_principales: '',
+          secteurs: '', localisation: '', mobilite: '', disponibilite: '', disponibilite_date: null,
+          tjm: null, niveau_anglais: '', statut: 'a_contacter', source: 'Import CV automatique', notes: '', incomplete,
+        });
+
+        if (suggestion.technologies && suggestion.technologies.length) await setTechnologies(row.id, suggestion.technologies);
+
+        const storagePath = await uploadCv(row.id, file.buffer, file.mimetype);
+        await dbRun(`
+          INSERT INTO cvs (candidat_id, storage_path, original_name, mime, size, active, uploaded_at)
+          VALUES (?, ?, ?, ?, ?, true, now())
+        `, [row.id, storagePath, file.originalname, file.mimetype, file.size]);
+
+        if (email) existingCandidats.add(email); // évite les doublons entre fichiers d'un même lot
+        created.push({ id: row.id, file: file.originalname, prenom: suggestion.prenom, nom: suggestion.nom, email: suggestion.email });
+      } catch (err) {
+        failed.push({ file: file.originalname, error: err.message });
+      }
+    }
+
+    res.json({ created, skipped, failed, note: 'Extraction automatique indicative : les fiches créées doivent être relues et complétées.' });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;
