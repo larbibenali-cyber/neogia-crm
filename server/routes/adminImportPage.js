@@ -9,11 +9,11 @@ const router = express.Router();
 
 router.get('/', (req, res) => {
   res.set('Content-Type', 'text/html; charset=utf-8');
-  res.send(\`<!doctype html>
+  res.send(`<!doctype html>
 <html><head><meta charset="utf-8"><title>Import CV - outil ponctuel</title></head>
 <body style="font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px;">
   <h2>Import CV en masse (outil ponctuel)</h2>
-  <p>Sélectionnez le dossier d'un lot (<code>CV_import\\\\batch_XX</code>) — tous les PDF qu'il contient seront envoyés. Nécessite d'être connecté au CRM dans un autre onglet de ce même navigateur.</p>
+  <p>Sélectionnez le dossier d'un lot (<code>CV_import\\batch_XX</code>) — tous les PDF qu'il contient seront envoyés. Nécessite d'être connecté au CRM dans un autre onglet de ce même navigateur.</p>
   <input type="file" id="files" webkitdirectory directory multiple />
   <button id="go">Importer</button>
   <pre id="out" style="white-space: pre-wrap; background:#f4f4f4; padding:10px; margin-top:20px; max-height: 60vh; overflow:auto;"></pre>
@@ -34,7 +34,7 @@ router.get('/', (req, res) => {
       const token = getToken();
       if (!token) { out.textContent = 'Session introuvable : ouvrez le CRM (neogia-crm-app-production.up.railway.app) dans un autre onglet de ce navigateur, connectez-vous, puis rechargez cette page.'; return; }
       const allFiles = Array.from(document.getElementById('files').files);
-      const files = allFiles.filter(function (f) { return /\\.pdf$/i.test(f.name); });
+      const files = allFiles.filter(function (f) { return /\.pdf$/i.test(f.name); });
       if (!files.length) { out.textContent = 'Aucun fichier PDF trouvé dans le dossier sélectionné (' + allFiles.length + ' fichier(s) au total).'; return; }
       if (files.length > 30) { out.textContent = 'Trop de fichiers (' + files.length + ', max 30 par lot).'; return; }
       out.textContent = 'Envoi de ' + files.length + ' fichier(s) PDF...';
@@ -53,7 +53,7 @@ router.get('/', (req, res) => {
       }
     });
   </script>
-</body></html>\`);
+</body></html>`);
 });
 
 module.exports = router;
