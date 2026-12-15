@@ -38,6 +38,12 @@ app.use('/api/gmail', require('./server/routes/gmailPublic'));
 // sa propre protection (requireApiToken) est gérée dans le fichier lui-même.
 app.use('/api/extension', require('./server/routes/extension'));
 
+// ---- Page utilitaire ponctuelle : import CV en masse ----
+// Formulaire HTML autonome (pas de session serveur) qui s'appuie sur la
+// session Supabase déjà ouverte dans le navigateur (lue côté client) pour
+// appeler /api/candidats/bulk-import-cv. À retirer une fois l'import terminé.
+app.use('/admin-cv-import', require('./server/routes/adminImportPage'));
+
 // ---- Toutes les routes API suivantes exigent une session Supabase Auth valide ----
 app.use('/api', requireAuth);
 
