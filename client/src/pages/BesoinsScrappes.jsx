@@ -123,7 +123,9 @@ function AnnoncesTab({ onChange }) {
         <div className="flex flex-wrap gap-2">
           <select className="input w-auto" value={force} onChange={(e) => { setForce(e.target.value); setPage(1); }}>
             <option value="">Toutes attributions</option>
-            <option value="fortes">Fortes (cité ou ≥ 70 %)</option>
+            <option value="fortes">Fortes (cité ou ≥ 70 %, hors CDI)</option>
+            <option value="missions">Missions seulement (sans CDI via ESN)</option>
+            <option value="cdi">CDI via ESN seulement</option>
             <option value="cites">✓ Client cité dans l'annonce</option>
             <option value="deduits">Client déduit (non cité)</option>
           </select>
@@ -298,13 +300,14 @@ function AnnonceCard({ a, onConfirm, onCreerFiche, onAutre, onEcarter, onRestaur
   const meta = [a.localisation, a.type_contrat, a.tjm && `TJM ${a.tjm}`, a.duree].filter(Boolean);
 
   return (
-    <div className="card p-4">
+    <div className={`card p-4 ${a.cdi_esn ? 'opacity-70' : ''}`}>
       <div className="flex flex-col md:flex-row md:items-start gap-3 md:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap text-xs text-slate2-400">
             <span className="px-2 py-0.5 rounded-full bg-slate2-50 text-slate2-600 font-medium">{a.site}</span>
             <AccesBadge niveau={a.acces_effectif} raison={a.acces_raison_effective} manuel={a.acces_manuel} />
             {a.client_nomme && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-brand-50 text-brand"><Check size={11} />Client cité</span>}
+            {a.cdi_esn && <span className="px-2 py-0.5 rounded-full font-medium bg-slate2-100 text-slate2-500" title="Poste en CDI proposé par un cabinet pour ce client : pas une mission de prestation. Gardé comme signal que le client sous-traite, en second plan.">CDI via ESN</span>}
             {a.intermediaire && <span>publiée par <span className="text-slate2-600">{a.intermediaire}</span></span>}
             <span className="flex items-center gap-1"><Calendar size={11} />{formatDate(a.date_publication || a.created_at)}</span>
           </div>

@@ -11,6 +11,11 @@ const { paginate } = require('../utils');
 
 const router = express.Router();
 
+// « CDI via ESN » : poste en CDI (ou CDD) proposé par un cabinet pour un client,
+// sans option freelance / régie / portage. Gardé pour le signal client, mais en
+// second plan : affiché après les missions et exclu des besoins à 70 %+.
+const CDI_SEUL = (t = 'a') => `(COALESCE(${t}.type_contrat,'') ~* '\\mcd[id]\\M' AND COALESCE(${t}.type_contrat,'') !~* 'freelance|ind[ée]pendant|portage|r[ée]gie')`;
+
 // ---------------------------------------------------------------- statistiques
 
 router.get('/stats', async (req, res, next) => {
@@ -19,7 +24,7 @@ router.get('/stats', async (req, res, next) => {
       SELECT
         (SELECT COUNT(*)::int FROM annonces_scrapees WHERE statut = 'a_traiter') AS a_traiter,
         (SELECT COUNT(*)::int FROM annonces_scrapees WHERE created_at > now() - interval '7 days') AS semaine,
-        (SELECT COUNT(*)::int FROM annonces_scrapees WHERE statut = 'a_traiter' AND (client_nomme OR confiance >= 70)) AS fortes,
+        (SELECT COUNT(*)::int FROM annonces_scrapees a WHERE statut = 'a_traiter' AND (client_nomme OR confiance >= 70) AND NOT ${CDI_SEUL()}) AS fortes,
         (SELECT COUNT(*)::int FROM client_perimetres WHERE NOT archived) AS perimetres,
         (SELECT COUNT(*)::int FROM client_perimetres WHERE NOT archived AND NOT valide) AS perimetres_a_valider
     `);
@@ -41,7 +46,9 @@ router.get('/', async (req, res, next) => {
     else if (vue === 'ecartees') where.push(`a.statut = 'ecartee'`);
     else if (vue !== 'toutes') where.push(`a.statut = 'a_traiter'`);
     if (site) { where.push(`a.site = @site`); params.site = site; }
-    if (force === 'fortes') where.push(`(a.client_nomme OR a.confiance >= 70)`);
+    if (force === 'fortes') where.push(`(a.client_nomme OR a.confiance >= 70) AND NOT ${CDI_SEUL()}`);
+    else if (force === 'cdi') where.push(CDI_SEUL());
+    else if (force === 'missions') where.push(`NOT ${CDI_SEUL()}`);
     else if (force === 'cites') where.push(`a.client_nomme`);
     else if (force === 'deduits') where.push(`NOT a.client_nomme`);
     // Accès référencement effectif : le choix manuel sur la fiche entreprise
@@ -61,6 +68,7 @@ router.get('/', async (req, res, next) => {
     const total = (await dbGet(`SELECT COUNT(*)::int c ${from} ${w}`, params)).c;
     const results = await dbAll(`
       SELECT a.*, e.nom AS entreprise_nom, ec.nom AS entreprise_confirmee_nom,
+        ${CDI_SEUL()} AS cdi_esn,
         ${ACCES} AS acces_effectif,
         CASE WHEN e.acces_referencement_manuel THEN e.acces_referencement_raison ELSE COALESCE(a.acces_raison, e.acces_referencement_raison) END AS acces_raison_effective,
         COALESCE(e.acces_referencement_manuel, false) AS acces_manuel,
@@ -85,6 +93,7 @@ router.get('/', async (req, res, next) => {
         ) END AS acces_relation
       ${from} ${w}
       ORDER BY ${tri === 'acces' ? '' : 'COALESCE(a.date_publication, a.created_at::date) DESC,'}
+        ${CDI_SEUL()} ASC,
         CASE ${ACCES} WHEN 'facile' THEN 0 WHEN 'moyen' THEN 1 WHEN 'difficile' THEN 3 ELSE 2 END,
         a.client_nomme DESC, COALESCE(a.confiance, 0) DESC, COALESCE(a.date_publication, a.created_at::date) DESC, a.id DESC
       LIMIT @limit OFFSET @offset
