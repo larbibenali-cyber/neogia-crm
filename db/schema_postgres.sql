@@ -333,3 +333,5 @@ ALTER TABLE entreprises ADD COLUMN IF NOT EXISTS acces_referencement_manuel bool
 ALTER TABLE entreprises ADD COLUMN IF NOT EXISTS acces_referencement_raison text;
 ALTER TABLE annonces_scrapees ADD COLUMN IF NOT EXISTS acces text CHECK (acces IN ('facile','moyen','difficile'));
 ALTER TABLE annonces_scrapees ADD COLUMN IF NOT EXISTS acces_raison text;
+-- Client confirmé par Larbi (« C'est lui ») sans création automatique de fiche entreprise
+ALTER TABLE annonces_scrapees ADD COLUMN IF NOT EXISTS client_confirme_nom text;

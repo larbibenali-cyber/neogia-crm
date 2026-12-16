@@ -35,7 +35,9 @@ router.get('/', async (req, res, next) => {
     const { page, pageSize, offset } = paginate(req.query);
     const where = [];
     const params = {};
-    if (vue === 'confirmees') where.push(`a.statut = 'confirmee'`);
+    // « Confirmées » : client confirmé par Larbi (ancien statut « confirmee » ou
+    // confirmation gardée dans la liste à traiter).
+    if (vue === 'confirmees') where.push(`(a.statut = 'confirmee' OR (a.statut = 'a_traiter' AND (a.client_confirme_nom IS NOT NULL OR a.entreprise_confirmee_id IS NOT NULL)))`);
     else if (vue === 'ecartees') where.push(`a.statut = 'ecartee'`);
     else if (vue !== 'toutes') where.push(`a.statut = 'a_traiter'`);
     if (site) { where.push(`a.site = @site`); params.site = site; }
@@ -97,48 +99,77 @@ async function getAnnonce(id) {
 }
 
 // Confirme le client réel (une des hypothèses ou une autre entreprise du CRM).
-// Si le client proposé par l'agent n'est pas encore dans le CRM (entreprise_nom
-// sans entreprise_id), on le retrouve par son nom ou on crée sa fiche entreprise.
+// L'annonce RESTE dans « À traiter » avec un badge « Client confirmé » : la
+// confirmation ne la range plus. Si le client n'est pas dans le CRM, on garde
+// seulement son nom ; la fiche entreprise ne se crée que sur demande
+// (bouton « Créer la fiche » → route /:id/creer-fiche).
 function normalizeNom(nom) {
   return String(nom || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
 }
 
-async function trouverOuCreerEntreprise(nomBrut) {
+const nomCourt = (nomBrut) => {
   const complet = String(nomBrut || '').trim();
-  // « WTW (Willis Towers Watson France) » -> « WTW » ; on garde le nom complet comme variante de recherche.
-  const court = complet.replace(/\s*\(.*\)\s*$/, '').trim() || complet;
-  for (const n of [court, complet]) {
+  // « WTW (Willis Towers Watson France) » -> « WTW »
+  return complet.replace(/\s*\(.*\)\s*$/, '').trim() || complet;
+};
+
+async function trouverEntreprise(nomBrut) {
+  const complet = String(nomBrut || '').trim();
+  for (const n of [nomCourt(complet), complet]) {
+    if (!n) continue;
     const e = await dbGet(
       `SELECT id, nom FROM entreprises WHERE archived = false AND (nom_normalise = @norm OR nom ILIKE @nom) ORDER BY id LIMIT 1`,
       { norm: normalizeNom(n), nom: n },
     );
-    if (e) return { id: e.id, nom: e.nom, cree: false };
+    if (e) return e;
   }
-  const row = await dbGet(
-    `INSERT INTO entreprises (nom, nom_normalise, statut, source_import, created_at, updated_at)
-     VALUES (@nom, @norm, 'prospect', 'Besoins scrappés', now(), now()) RETURNING id, nom`,
-    { nom: court, norm: normalizeNom(court) },
-  );
-  return { id: row.id, nom: row.nom, cree: true };
+  return null;
 }
 
 router.post('/:id/confirmer', async (req, res, next) => {
   try {
-    if (!(await getAnnonce(req.params.id))) return res.status(404).json({ error: 'Annonce introuvable' });
-    let entrepriseId = Number(req.body?.entreprise_id);
-    let cree = false; let nom = null;
-    if (!entrepriseId && req.body?.entreprise_nom) {
-      const e = await trouverOuCreerEntreprise(req.body.entreprise_nom);
-      entrepriseId = e.id; cree = e.cree; nom = e.nom;
+    const id = Number(req.params.id);
+    if (!(await getAnnonce(id))) return res.status(404).json({ error: 'Annonce introuvable' });
+    let entrepriseId = Number(req.body?.entreprise_id) || null;
+    let nom = req.body?.entreprise_nom ? String(req.body.entreprise_nom).trim() : null;
+    if (entrepriseId) {
+      const e = await dbGet(`SELECT id, nom FROM entreprises WHERE id = ?`, [entrepriseId]);
+      if (!e) return res.status(400).json({ error: 'Entreprise introuvable' });
+      nom = e.nom;
+    } else if (nom) {
+      const e = await trouverEntreprise(nom);
+      if (e) { entrepriseId = e.id; nom = e.nom; }
     }
-    if (!entrepriseId) return res.status(400).json({ error: 'Choisissez le client concerné.' });
-    if (!(await dbGet(`SELECT id FROM entreprises WHERE id = ?`, [entrepriseId]))) {
-      return res.status(400).json({ error: 'Entreprise introuvable' });
+    if (!entrepriseId && !nom) return res.status(400).json({ error: 'Choisissez le client concerné.' });
+    await dbRun(`UPDATE annonces_scrapees SET statut = 'a_traiter', client_confirme_nom = @nom,
+                 entreprise_confirmee_id = @e, entreprise_id = COALESCE(@e, entreprise_id), updated_at = now()
+                 WHERE id = @id`, { nom, e: entrepriseId, id });
+    res.json({ ok: true, entreprise_id: entrepriseId, entreprise_nom: nom, dans_crm: !!entrepriseId });
+  } catch (e) { next(e); }
+});
+
+// Crée (ou retrouve) la fiche entreprise du client confirmé, à la demande.
+router.post('/:id/creer-fiche', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const a = await dbGet(`SELECT id, client_confirme_nom, hypotheses FROM annonces_scrapees WHERE id = ?`, [id]);
+    if (!a) return res.status(404).json({ error: 'Annonce introuvable' });
+    const brut = a.client_confirme_nom || (Array.isArray(a.hypotheses) && a.hypotheses[0]?.entreprise_nom);
+    if (!brut) return res.status(400).json({ error: 'Aucun client à créer.' });
+    let e = await trouverEntreprise(brut);
+    let cree = false;
+    if (!e) {
+      const court = nomCourt(brut);
+      e = await dbGet(
+        `INSERT INTO entreprises (nom, nom_normalise, statut, source_import, created_at, updated_at)
+         VALUES (@nom, @norm, 'prospect', 'Besoins scrappés', now(), now()) RETURNING id, nom`,
+        { nom: court, norm: normalizeNom(court) },
+      );
+      cree = true;
     }
-    await dbRun(`UPDATE annonces_scrapees SET statut = 'confirmee', entreprise_confirmee_id = @e,
-                 entreprise_id = COALESCE(entreprise_id, @e), updated_at = now() WHERE id = @id`,
-      { e: entrepriseId, id: Number(req.params.id) });
-    res.json({ ok: true, entreprise_id: entrepriseId, entreprise_cree: cree, entreprise_nom: nom });
+    await dbRun(`UPDATE annonces_scrapees SET entreprise_confirmee_id = @e, entreprise_id = @e,
+                 client_confirme_nom = @nom, updated_at = now() WHERE id = @id`, { e: e.id, nom: e.nom, id });
+    res.json({ ok: true, entreprise_id: e.id, entreprise_nom: e.nom, entreprise_cree: cree });
   } catch (e) { next(e); }
 });
 
@@ -153,7 +184,7 @@ router.post('/:id/ecarter', async (req, res, next) => {
 router.post('/:id/restaurer', async (req, res, next) => {
   try {
     if (!(await getAnnonce(req.params.id))) return res.status(404).json({ error: 'Annonce introuvable' });
-    await dbRun(`UPDATE annonces_scrapees SET statut = 'a_traiter', entreprise_confirmee_id = NULL, updated_at = now() WHERE id = ?`, [req.params.id]);
+    await dbRun(`UPDATE annonces_scrapees SET statut = 'a_traiter', entreprise_confirmee_id = NULL, client_confirme_nom = NULL, updated_at = now() WHERE id = ?`, [req.params.id]);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

@@ -175,7 +175,9 @@ function AnnoncesTab({ onChange }) {
             <AnnonceCard
               a={a}
               onConfirm={(eid, nom) => act(a.id, 'confirmer', eid ? { entreprise_id: eid } : { entreprise_nom: nom },
-                (r) => (r && r.entreprise_cree ? `Attribution confirmée : ${r.entreprise_nom}. Fiche entreprise créée dans le CRM.` : `Attribution confirmée : ${nom}.`))}
+                (r) => (r && !r.dans_crm ? `Client confirmé : ${r.entreprise_nom} (pas encore dans le CRM).` : `Client confirmé : ${(r && r.entreprise_nom) || nom}.`))}
+              onCreerFiche={() => act(a.id, 'creer-fiche', null,
+                (r) => (r && r.entreprise_cree ? `Fiche entreprise créée : ${r.entreprise_nom}.` : `Rattachée à la fiche existante : ${(r && r.entreprise_nom) || ''}.`))}
               onAutre={() => setAutre(a)}
               onEcarter={() => act(a.id, 'ecarter', null, 'Annonce écartée.')}
               onRestaurer={() => act(a.id, 'restaurer', null, 'Annonce remise à traiter.')}
@@ -287,8 +289,9 @@ function AccesArgumentaire({ a }) {
   );
 }
 
-function AnnonceCard({ a, onConfirm, onAutre, onEcarter, onRestaurer }) {
+function AnnonceCard({ a, onConfirm, onCreerFiche, onAutre, onEcarter, onRestaurer }) {
   const [open, setOpen] = useState(false);
+  const confirme = a.statut === 'confirmee' || !!a.client_confirme_nom || !!a.entreprise_confirmee_id;
   const hypotheses = Array.isArray(a.hypotheses) ? a.hypotheses : [];
   const indices = Array.isArray(a.indices) ? a.indices : [];
   const decideurs = Array.isArray(a.decideurs) ? a.decideurs : [];
@@ -308,14 +311,24 @@ function AnnonceCard({ a, onConfirm, onAutre, onEcarter, onRestaurer }) {
           <a href={a.url} target="_blank" rel="noopener noreferrer" className="block font-medium text-slate2-800 mt-1 hover:text-brand">{a.titre}</a>
           {meta.length > 0 && <p className="text-xs text-slate2-500 mt-0.5 flex items-center gap-1"><MapPin size={11} />{meta.join(' · ')}</p>}
 
-          {a.statut === 'confirmee' && (
-            <div className="mt-3 text-sm flex items-center gap-2 text-emerald-700">
+          {confirme && (
+            <div className="mt-3 text-sm flex items-center gap-2 flex-wrap text-emerald-700">
               <ShieldCheck size={16} /> Client confirmé :
-              <Link to={`/clients/entreprise/${a.entreprise_confirmee_id}`} className="font-semibold hover:underline">{a.entreprise_confirmee_nom}</Link>
+              {a.entreprise_confirmee_id
+                ? <Link to={`/clients/entreprise/${a.entreprise_confirmee_id}`} className="font-semibold hover:underline">{a.entreprise_confirmee_nom || a.client_confirme_nom}</Link>
+                : <>
+                    <span className="font-semibold">{a.client_confirme_nom}</span>
+                    <span className="text-xs text-slate2-400">(pas dans le CRM)</span>
+                    {onCreerFiche && (
+                      <button className="btn btn-ghost text-xs py-1" onClick={onCreerFiche} title="Créer la fiche entreprise de ce client dans le CRM">
+                        <Building2 size={12} /> Créer la fiche
+                      </button>
+                    )}
+                  </>}
             </div>
           )}
 
-          {a.client_nomme && a.statut !== 'confirmee' && (
+          {a.client_nomme && !confirme && (
             <div className="mt-3 text-sm flex items-center gap-2 text-emerald-700">
               <Check size={16} /> Client cité dans l'annonce :
               {a.entreprise_id
@@ -336,8 +349,8 @@ function AnnonceCard({ a, onConfirm, onAutre, onEcarter, onRestaurer }) {
                       : <span className="text-sm font-medium text-slate2-800">{h.entreprise_nom} <span className="text-xs text-slate2-400 font-normal">(pas dans le CRM)</span></span>}
                     {h.raisons && <p className="text-xs text-slate2-500">{Array.isArray(h.raisons) ? h.raisons.join(' · ') : h.raisons}</p>}
                   </div>
-                  {a.statut === 'a_traiter' && (h.entreprise_id || h.entreprise_nom) && (
-                    <button className="btn btn-ghost text-xs py-1" onClick={() => onConfirm(h.entreprise_id, h.entreprise_nom)} title={h.entreprise_id ? 'Confirmer ce client' : 'Confirmer ce client (sa fiche entreprise sera créée dans le CRM)'}>
+                  {a.statut === 'a_traiter' && !confirme && (h.entreprise_id || h.entreprise_nom) && (
+                    <button className="btn btn-ghost text-xs py-1" onClick={() => onConfirm(h.entreprise_id, h.entreprise_nom)} title={h.entreprise_id ? 'Confirmer ce client' : 'Confirmer ce client (sans créer de fiche : bouton « Créer la fiche » ensuite si besoin)'}>
                       <Check size={12} /> C'est lui
                     </button>
                   )}
@@ -406,13 +419,14 @@ function AnnonceCard({ a, onConfirm, onAutre, onEcarter, onRestaurer }) {
         <div className="flex md:flex-col gap-2 shrink-0 flex-wrap">
           <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost"><ExternalLink size={14} /> Voir l'annonce</a>
           {a.statut === 'a_traiter' && <>
-            {a.client_nomme && (a.entreprise_id || hypotheses[0]?.entreprise_nom) && (
+            {a.client_nomme && !confirme && (a.entreprise_id || hypotheses[0]?.entreprise_nom) && (
               <button className="btn btn-primary" onClick={() => onConfirm(a.entreprise_id, a.entreprise_id ? a.entreprise_nom : hypotheses[0].entreprise_nom)}><Check size={14} /> Confirmer</button>
             )}
             <button className="btn btn-secondary" onClick={onAutre}><Building2 size={14} /> Autre client…</button>
             <button className="btn btn-secondary" onClick={onEcarter}><X size={14} /> Écarter</button>
           </>}
           {a.statut !== 'a_traiter' && <button className="btn btn-secondary" onClick={onRestaurer}><RotateCcw size={14} /> Remettre à traiter</button>}
+          {a.statut === 'a_traiter' && confirme && <button className="btn btn-ghost text-xs" onClick={onRestaurer}><RotateCcw size={12} /> Annuler la confirmation</button>}
         </div>
       </div>
     </div>
