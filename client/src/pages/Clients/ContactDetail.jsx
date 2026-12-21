@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  Mail, Smartphone, MapPin, Building2, ArrowLeft, Pencil, Archive, Trash2, Plus, Send,
+  Mail, Smartphone, MapPin, Building2, ArrowLeft, Pencil, Archive, Trash2, Plus,
   Phone as PhoneIcon, Mail as MailIcon, Linkedin, Users, Video, MessageCircle, Briefcase,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -13,14 +13,12 @@ import ContactEmail from '../../components/ContactEmail';
 import ContactPhones from '../../components/ContactPhones';
 import EchangeFormModal from '../../components/EchangeFormModal';
 import BesoinFormModal from '../../components/BesoinFormModal';
-import SendEmailModal from '../../components/SendEmailModal';
 import { usePickLists } from '../../lib/PickListsContext';
 import { useToast } from '../../lib/ToastContext';
 import { useConfirm } from '../../lib/ConfirmContext';
 import { formatDate, timeAgo } from '../../lib/format';
 
 const TYPE_ICONS = { appel: PhoneIcon, email: MailIcon, linkedin: Linkedin, reunion: Users, visio: Video, autre: MessageCircle };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ContactDetail() {
   const { id } = useParams();
@@ -30,7 +28,6 @@ export default function ContactDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [echangeModal, setEchangeModal] = useState({ open: false, echange: null });
   const [besoinModal, setBesoinModal] = useState({ open: false, defaults: null });
-  const [sendEmailOpen, setSendEmailOpen] = useState(false);
   const { getLabel } = usePickLists();
   const toast = useToast();
   const confirm = useConfirm();
@@ -95,15 +92,9 @@ export default function ContactDetail() {
             <button className="btn btn-primary" onClick={() => setEchangeModal({ open: true, echange: null })}><Plus size={14} /> Ajouter un échange</button>
             <button
               className="btn btn-secondary"
-              disabled={!contact.email || !EMAIL_RE.test(contact.email) || contact.email_opt_out}
-              title={
-                contact.email_opt_out ? 'Ce contact est désinscrit des e-mails de prospection.'
-                  : (!contact.email || !EMAIL_RE.test(contact.email)) ? "Aucune adresse e-mail valide pour ce contact."
-                  : "Envoyer un e-mail de prospection à ce contact"
-              }
-              onClick={() => setSendEmailOpen(true)}
+              onClick={() => setBesoinModal({ open: true, defaults: { entreprise_id: contact.entreprise_id, contact_id: contact.id } })}
             >
-              <Send size={14} /> Envoyer un e-mail
+              <Briefcase size={14} /> Créer un besoin
             </button>
             <button className="btn btn-secondary" onClick={() => setEditOpen(true)}><Pencil size={14} /> Modifier</button>
             <button className="btn btn-danger" onClick={archive}><Archive size={14} /> Archiver</button>
@@ -241,12 +232,6 @@ export default function ContactDetail() {
         onClose={() => setBesoinModal({ open: false, defaults: null })}
         defaults={besoinModal.defaults}
         onSaved={(b) => navigate(`/besoins/${b.id}`)}
-      />
-      <SendEmailModal
-        open={sendEmailOpen}
-        onClose={() => setSendEmailOpen(false)}
-        contact={contact}
-        onSent={load}
       />
     </div>
   );
