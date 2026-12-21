@@ -58,7 +58,7 @@ router.get('/', async (req, res, next) => {
     else if (acces === 'accessibles') where.push(`${ACCES} IN ('facile','moyen')`);
     else if (acces === 'non_evalue') where.push(`${ACCES} IS NULL`);
     if (search) {
-      where.push(`(a.titre ILIKE @s OR a.intermediaire ILIKE @s OR a.extrait ILIKE @s OR e.nom ILIKE @s OR a.hypotheses::text ILIKE @s)`);
+      where.push(`(a.titre ILIKE @s OR a.intermediaire ILIKE @s OR a.extrait ILIKE @s OR a.description_complete ILIKE @s OR e.nom ILIKE @s OR a.hypotheses::text ILIKE @s)`);
       params.s = `%${search}%`;
     }
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';

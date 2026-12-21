@@ -408,12 +408,12 @@ function AnnonceCard({ a, onConfirm, onCreerFiche, onAutre, onEcarter, onRestaur
             </div>
           )}
 
-          {a.extrait && (
+          {(a.description_complete || a.extrait) && (
             <div className="mt-2">
               <button className="text-xs text-slate2-500 hover:text-brand flex items-center gap-1" onClick={() => setOpen(!open)}>
-                {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />} Extrait de l'annonce
+                {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />} {a.description_complete ? 'Descriptif complet de l\'annonce' : 'Extrait de l\'annonce'}
               </button>
-              {open && <p className="text-sm text-slate2-600 mt-1 whitespace-pre-line bg-slate2-50 rounded-lg px-3 py-2">{a.extrait}</p>}
+              {open && <p className="text-sm text-slate2-600 mt-1 whitespace-pre-line bg-slate2-50 rounded-lg px-3 py-2 max-h-96 overflow-y-auto">{a.description_complete || a.extrait}</p>}
             </div>
           )}
           {a.notes && <p className="text-xs text-slate2-500 mt-2 whitespace-pre-line">{a.notes}</p>}
