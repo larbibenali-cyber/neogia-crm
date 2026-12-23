@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar, ScanSearch, FileText, ListChecks, Users } from 'lucide-react';
+import { LayoutDashboard, Building2, UserSquare2, Briefcase, History, Settings, Radar, ScanSearch, FileText, ListChecks, Users, FolderKanban } from 'lucide-react';
 import logo from '../assets/neogia-logo.png';
 
 const NAV = [
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/echanges', label: 'Échanges', icon: History },
   { to: '/priorisation', label: 'Priorisation activité', icon: ListChecks },
   { to: '/consultants', label: 'Consultants', icon: Users },
+  { to: '/projets', label: 'Projets', icon: FolderKanban },
 ];
 
 // Pages alimentées par les agents Claude, regroupées sous « Échanges ».
