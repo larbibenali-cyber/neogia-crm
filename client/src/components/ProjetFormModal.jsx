@@ -8,6 +8,7 @@ const EMPTY = {
   consultant_id: '',
   entreprise_id: null,
   intitule: '',
+  responsable_client: '',
   prix_vente: '',
   prix_achat: '',
   duree_validee_valeur: '',
@@ -43,6 +44,7 @@ export default function ProjetFormModal({ open, onClose, onSaved, projet, defaul
         consultant_id: projet.consultant_id || '',
         entreprise_id: projet.entreprise_id || null,
         intitule: projet.intitule || '',
+        responsable_client: projet.responsable_client || '',
         prix_vente: projet.prix_vente ?? '',
         prix_achat: projet.prix_achat ?? '',
         duree_validee_valeur: projet.duree_validee_valeur ?? '',
@@ -92,6 +94,9 @@ export default function ProjetFormModal({ open, onClose, onSaved, projet, defaul
       </Field>
       <Field label="Entreprise cliente">
         <EntrepriseCombo value={form.entreprise_id} onChange={(id) => setForm((f) => ({ ...f, entreprise_id: id }))} />
+      </Field>
+      <Field label="Responsable côté client" hint="Personne en charge du besoin chez le client">
+        <input className="input" value={form.responsable_client} onChange={set('responsable_client')} />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
