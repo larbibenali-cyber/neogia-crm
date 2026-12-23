@@ -82,7 +82,37 @@ async function deleteCraFile(objectPath) {
   if (error) throw new Error(`Échec de la suppression du fichier : ${error.message}`);
 }
 
+// Documents contractuels des projets (missions démarrées) — Supabase Storage,
+// bucket privé "projets". Même principe que les CV/CRA : jamais public,
+// accessible uniquement via la clé service_role côté serveur.
+const PROJET_BUCKET = 'projets';
+
+async function uploadProjetDocument(projetId, buffer, mime, originalName) {
+  const ext = (originalName && originalName.includes('.')) ? originalName.split('.').pop() : 'bin';
+  const objectPath = `${projetId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabaseAdmin.storage.from(PROJET_BUCKET).upload(objectPath, buffer, {
+    contentType: mime || 'application/octet-stream',
+    upsert: false,
+  });
+  if (error) throw new Error(`Échec de l'envoi du document vers le stockage : ${error.message}`);
+  return objectPath;
+}
+
+async function downloadProjetDocument(objectPath) {
+  const { data, error } = await supabaseAdmin.storage.from(PROJET_BUCKET).download(objectPath);
+  if (error) throw new Error(`Échec de la lecture du document : ${error.message}`);
+  const arrayBuffer = await data.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+async function deleteProjetDocument(objectPath) {
+  if (!objectPath) return;
+  const { error } = await supabaseAdmin.storage.from(PROJET_BUCKET).remove([objectPath]);
+  if (error) throw new Error(`Échec de la suppression du document : ${error.message}`);
+}
+
 module.exports = {
   uploadCv, downloadCv, deleteCv, uploadLogo, deleteLogo,
   uploadCraFile, downloadCraFile, deleteCraFile,
+  uploadProjetDocument, downloadProjetDocument, deleteProjetDocument,
 };
