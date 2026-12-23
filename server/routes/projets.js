@@ -65,11 +65,11 @@ router.post('/', async (req, res, next) => {
   try {
     const row = await dbGet(`
       INSERT INTO projets (
-        consultant_id, entreprise_id, intitule, prix_vente, prix_achat,
+        consultant_id, entreprise_id, intitule, responsable_client, prix_vente, prix_achat,
         duree_validee_valeur, duree_validee_unite, duree_previsionnelle_valeur, duree_previsionnelle_unite,
         date_debut, statut, notes, created_at, updated_at
       ) VALUES (
-        @consultant_id, @entreprise_id, @intitule, @prix_vente, @prix_achat,
+        @consultant_id, @entreprise_id, @intitule, @responsable_client, @prix_vente, @prix_achat,
         @duree_validee_valeur, @duree_validee_unite, @duree_previsionnelle_valeur, @duree_previsionnelle_unite,
         @date_debut, @statut, @notes, now(), now()
       ) RETURNING id
@@ -77,6 +77,7 @@ router.post('/', async (req, res, next) => {
       consultant_id: b.consultant_id,
       entreprise_id: b.entreprise_id || null,
       intitule: b.intitule.trim(),
+      responsable_client: (b.responsable_client || '').trim() || null,
       prix_vente: numOrNull(b.prix_vente),
       prix_achat: numOrNull(b.prix_achat),
       duree_validee_valeur: numOrNull(b.duree_validee_valeur),
@@ -101,6 +102,7 @@ router.put('/:id', async (req, res, next) => {
     await dbRun(`
       UPDATE projets SET
         consultant_id = @consultant_id, entreprise_id = @entreprise_id, intitule = @intitule,
+        responsable_client = @responsable_client,
         prix_vente = @prix_vente, prix_achat = @prix_achat,
         duree_validee_valeur = @duree_validee_valeur, duree_validee_unite = @duree_validee_unite,
         duree_previsionnelle_valeur = @duree_previsionnelle_valeur, duree_previsionnelle_unite = @duree_previsionnelle_unite,
@@ -111,6 +113,7 @@ router.put('/:id', async (req, res, next) => {
       consultant_id: b.consultant_id,
       entreprise_id: b.entreprise_id || null,
       intitule: b.intitule.trim(),
+      responsable_client: (b.responsable_client || '').trim() || null,
       prix_vente: numOrNull(b.prix_vente),
       prix_achat: numOrNull(b.prix_achat),
       duree_validee_valeur: numOrNull(b.duree_validee_valeur),
