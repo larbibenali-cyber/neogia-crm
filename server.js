@@ -61,6 +61,7 @@ app.use('/api/mon-espace', require('./server/routes/consultantPortal'));
 app.use('/api', requireAdmin);
 
 app.use('/api/consultants', require('./server/routes/consultantsAdmin'));
+app.use('/api/projets', require('./server/routes/projets'));
 app.use('/api/entreprises', require('./server/routes/entreprises'));
 app.use('/api/contacts', require('./server/routes/contacts'));
 app.use('/api', require('./server/routes/echanges')); // /api/contacts/:id/echanges, /api/echanges/:id
