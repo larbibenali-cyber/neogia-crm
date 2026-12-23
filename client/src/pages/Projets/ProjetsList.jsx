@@ -35,12 +35,16 @@ function computeRentabilite(p) {
   const prixVente = p.prix_vente !== null && p.prix_vente !== undefined ? Number(p.prix_vente) : null;
   const prixAchat = p.prix_achat !== null && p.prix_achat !== undefined ? Number(p.prix_achat) : null;
   const margeJournaliere = (prixVente !== null && prixAchat !== null) ? prixVente - prixAchat : null;
+  // Taux de rentabilité = marge brute rapportée au prix de vente (marge / prix de vente),
+  // exprimé en %. Ne se calcule que si prix de vente et prix d'achat sont tous deux
+  // renseignés et le prix de vente n'est pas nul.
+  const tauxRentabilite = (margeJournaliere !== null && prixVente) ? (margeJournaliere / prixVente) * 100 : null;
   const caMensuel = prixVente !== null ? prixVente * JOURS_PAR_MOIS : null;
   const margeMensuelle = margeJournaliere !== null ? margeJournaliere * JOURS_PAR_MOIS : null;
   const moisPrevisionnel = dureeEnMois(p.duree_previsionnelle_valeur, p.duree_previsionnelle_unite);
   const caProjete = (caMensuel !== null && moisPrevisionnel !== null) ? caMensuel * moisPrevisionnel : null;
   const margeProjetee = (margeMensuelle !== null && moisPrevisionnel !== null) ? margeMensuelle * moisPrevisionnel : null;
-  return { margeJournaliere, caMensuel, margeMensuelle, moisPrevisionnel, caProjete, margeProjetee };
+  return { margeJournaliere, tauxRentabilite, caMensuel, margeMensuelle, moisPrevisionnel, caProjete, margeProjetee };
 }
 
 function dureeLabel(valeur, unite) {
@@ -182,6 +186,7 @@ function ProjetCard({ projet: p, open, onToggle, onEdit, onDelete, onChanged }) 
           <p className="text-sm text-slate2-500 mt-1">
             {p.consultant_prenom} {p.consultant_nom}
             {p.entreprise_nom ? ` — ${p.entreprise_nom}` : ''}
+            {p.responsable_client ? ` · Responsable client : ${p.responsable_client}` : ''}
             {p.date_debut ? ` · Début le ${formatDate(p.date_debut)}` : ''}
           </p>
         </div>
@@ -194,9 +199,10 @@ function ProjetCard({ projet: p, open, onToggle, onEdit, onDelete, onChanged }) 
 
       {open && (
         <div className="mt-4 pt-4 border-t border-slate2-100 space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
             <Stat label="Prix de vente" value={p.prix_vente !== null ? `${formatMoney(p.prix_vente)}/j` : '—'} />
             <Stat label="Prix d'achat" value={p.prix_achat !== null ? `${formatMoney(p.prix_achat)}/j` : '—'} />
+            <Stat label="Taux de rentabilité" value={r.tauxRentabilite !== null ? `${r.tauxRentabilite.toFixed(1)} %` : '—'} hint="Marge / prix de vente" />
             <Stat label="Durée validée" value={dureeLabel(p.duree_validee_valeur, p.duree_validee_unite)} />
             <Stat label="Durée prévisionnelle" value={dureeLabel(p.duree_previsionnelle_valeur, p.duree_previsionnelle_unite)} />
           </div>
