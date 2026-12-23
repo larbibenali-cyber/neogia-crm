@@ -22,6 +22,7 @@ import BesoinsScrappes from './pages/BesoinsScrappes';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import ConsultantsList from './pages/Consultants/ConsultantsList';
+import ProjetsList from './pages/Projets/ProjetsList';
 import ConsultantPortal from './pages/ConsultantPortal';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { usePickLists } from './lib/PickListsContext';
@@ -74,6 +75,7 @@ function AppShell() {
             <Route path="/besoins-scrappes" element={<BesoinsScrappes />} />
             <Route path="/modeles-email" element={<EmailTemplates />} />
             <Route path="/consultants" element={<ConsultantsList />} />
+            <Route path="/projets" element={<ProjetsList />} />
             <Route path="/parametres" element={<Parametres />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
