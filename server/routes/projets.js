@@ -37,10 +37,12 @@ async function attachExtras(p) {
 const SELECT_BASE = `
   SELECT pr.*,
     c.prenom AS consultant_prenom, c.nom AS consultant_nom, c.email AS consultant_email,
-    e.nom AS entreprise_nom
+    e.nom AS entreprise_nom,
+    rc.prenom AS responsable_prenom, rc.nom AS responsable_nom
   FROM projets pr
   LEFT JOIN consultants c ON c.id = pr.consultant_id
   LEFT JOIN entreprises e ON e.id = pr.entreprise_id
+  LEFT JOIN contacts rc ON rc.id = pr.responsable_contact_id
 `;
 
 router.get('/', async (req, res, next) => {
@@ -65,11 +67,11 @@ router.post('/', async (req, res, next) => {
   try {
     const row = await dbGet(`
       INSERT INTO projets (
-        consultant_id, entreprise_id, intitule, responsable_client, prix_vente, prix_achat,
+        consultant_id, entreprise_id, intitule, responsable_contact_id, prix_vente, prix_achat,
         duree_validee_valeur, duree_validee_unite, duree_previsionnelle_valeur, duree_previsionnelle_unite,
         date_debut, statut, notes, created_at, updated_at
       ) VALUES (
-        @consultant_id, @entreprise_id, @intitule, @responsable_client, @prix_vente, @prix_achat,
+        @consultant_id, @entreprise_id, @intitule, @responsable_contact_id, @prix_vente, @prix_achat,
         @duree_validee_valeur, @duree_validee_unite, @duree_previsionnelle_valeur, @duree_previsionnelle_unite,
         @date_debut, @statut, @notes, now(), now()
       ) RETURNING id
@@ -77,7 +79,7 @@ router.post('/', async (req, res, next) => {
       consultant_id: b.consultant_id,
       entreprise_id: b.entreprise_id || null,
       intitule: b.intitule.trim(),
-      responsable_client: (b.responsable_client || '').trim() || null,
+      responsable_contact_id: b.responsable_contact_id || null,
       prix_vente: numOrNull(b.prix_vente),
       prix_achat: numOrNull(b.prix_achat),
       duree_validee_valeur: numOrNull(b.duree_validee_valeur),
@@ -102,7 +104,7 @@ router.put('/:id', async (req, res, next) => {
     await dbRun(`
       UPDATE projets SET
         consultant_id = @consultant_id, entreprise_id = @entreprise_id, intitule = @intitule,
-        responsable_client = @responsable_client,
+        responsable_contact_id = @responsable_contact_id,
         prix_vente = @prix_vente, prix_achat = @prix_achat,
         duree_validee_valeur = @duree_validee_valeur, duree_validee_unite = @duree_validee_unite,
         duree_previsionnelle_valeur = @duree_previsionnelle_valeur, duree_previsionnelle_unite = @duree_previsionnelle_unite,
@@ -113,7 +115,7 @@ router.put('/:id', async (req, res, next) => {
       consultant_id: b.consultant_id,
       entreprise_id: b.entreprise_id || null,
       intitule: b.intitule.trim(),
-      responsable_client: (b.responsable_client || '').trim() || null,
+      responsable_contact_id: b.responsable_contact_id || null,
       prix_vente: numOrNull(b.prix_vente),
       prix_achat: numOrNull(b.prix_achat),
       duree_validee_valeur: numOrNull(b.duree_validee_valeur),
