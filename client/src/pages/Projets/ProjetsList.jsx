@@ -186,7 +186,7 @@ function ProjetCard({ projet: p, open, onToggle, onEdit, onDelete, onChanged }) 
           <p className="text-sm text-slate2-500 mt-1">
             {p.consultant_prenom} {p.consultant_nom}
             {p.entreprise_nom ? ` — ${p.entreprise_nom}` : ''}
-            {p.responsable_client ? ` · Responsable client : ${p.responsable_client}` : ''}
+            {p.responsable_prenom || p.responsable_nom ? ` · Responsable client : ${[p.responsable_prenom, p.responsable_nom].filter(Boolean).join(' ')}` : ''}
             {p.date_debut ? ` · Début le ${formatDate(p.date_debut)}` : ''}
           </p>
         </div>
