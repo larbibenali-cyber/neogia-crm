@@ -8,7 +8,7 @@ const EMPTY = {
   consultant_id: '',
   entreprise_id: null,
   intitule: '',
-  responsable_client: '',
+  responsable_contact_id: '',
   prix_vente: '',
   prix_achat: '',
   duree_validee_valeur: '',
@@ -29,6 +29,7 @@ export const STATUTS = [
 export default function ProjetFormModal({ open, onClose, onSaved, projet, defaults }) {
   const [form, setForm] = useState(EMPTY);
   const [consultants, setConsultants] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const editing = Boolean(projet);
@@ -37,6 +38,14 @@ export default function ProjetFormModal({ open, onClose, onSaved, projet, defaul
     if (open) api.get('/consultants').then(setConsultants).catch(() => setConsultants([]));
   }, [open]);
 
+  // Les contacts proposés pour "Responsable côté client" sont ceux de la
+  // fiche entreprise sélectionnée (même logique que le contact principal
+  // d'un besoin : on les retrouve automatiquement, pas de ressaisie).
+  useEffect(() => {
+    if (form.entreprise_id) api.get(`/entreprises/${form.entreprise_id}`).then((e) => setContacts(e.contacts || [])).catch(() => setContacts([]));
+    else setContacts([]);
+  }, [form.entreprise_id]);
+
   useEffect(() => {
     if (!open) return;
     if (projet) {
@@ -44,7 +53,7 @@ export default function ProjetFormModal({ open, onClose, onSaved, projet, defaul
         consultant_id: projet.consultant_id || '',
         entreprise_id: projet.entreprise_id || null,
         intitule: projet.intitule || '',
-        responsable_client: projet.responsable_client || '',
+        responsable_contact_id: projet.responsable_contact_id || '',
         prix_vente: projet.prix_vente ?? '',
         prix_achat: projet.prix_achat ?? '',
         duree_validee_valeur: projet.duree_validee_valeur ?? '',
@@ -93,10 +102,15 @@ export default function ProjetFormModal({ open, onClose, onSaved, projet, defaul
         <input className="input" value={form.intitule} onChange={set('intitule')} />
       </Field>
       <Field label="Entreprise cliente">
-        <EntrepriseCombo value={form.entreprise_id} onChange={(id) => setForm((f) => ({ ...f, entreprise_id: id }))} />
+        <EntrepriseCombo value={form.entreprise_id} onChange={(id) => setForm((f) => ({ ...f, entreprise_id: id, responsable_contact_id: '' }))} />
       </Field>
-      <Field label="Responsable côté client" hint="Personne en charge du besoin chez le client">
-        <input className="input" value={form.responsable_client} onChange={set('responsable_client')} />
+      <Field label="Responsable côté client" hint="Contact de l'entreprise cliente en charge du besoin">
+        <Select value={form.responsable_contact_id || ''} onChange={set('responsable_contact_id')}>
+          <option value="">—</option>
+          {contacts.map((c) => (
+            <option key={c.id} value={c.id}>{c.prenom} {c.nom}{c.fonction ? ` (${c.fonction})` : ''}</option>
+          ))}
+        </Select>
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
